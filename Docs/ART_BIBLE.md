@@ -222,3 +222,8 @@ Do not build the entire roster before gameplay is proven. The first playable mis
 
 ---
 **Document status:** Art direction proposal v1. No 3D models, textures, animations or playable assets are claimed to have been produced by this document.
+
+
+## Universal friendly-human helmet rule
+
+All FRONTIER VANGUARD human operators use detachable powered helmets. In breathable environments they may remove them and breathe normally; in low-oxygen, toxic, contaminated, vacuum, or otherwise hazardous environments the helmet and life-support seal are required. Helmet on/off states must be supported in character models, animations, HUD, and environmental gameplay logic. Friendly operators remain humans in armour, not robots or cyborgs.

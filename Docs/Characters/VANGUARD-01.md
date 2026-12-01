@@ -29,6 +29,41 @@ VANGUARD-01 is a human soldier wearing a fully enclosed, powered combat suit. Th
 
 All three views must depict the same character, proportions, armour segmentation, materials, and light placement.
 
+## Removable helmet and breathable-environment system
+
+The helmet is a detachable, player-controlled component of the powered armour, not a permanently sealed head. This rule applies to FRONTIER VANGUARD human characters unless a character-specific story reason states otherwise.
+
+### Player behaviour
+
+- The player can issue a **remove helmet** action at any time when the character is able to perform the interaction.
+- The player can issue a **equip helmet** action to reseal the helmet.
+- In safe, breathable environments, the soldier may keep the helmet off indefinitely; the human face and facial animation set are visible.
+- In hazardous environments, the helmet must be equipped and its life-support seal engaged before exposure.
+- If the player attempts to remove the helmet in an unsafe atmosphere, show a clear warning and require confirmation; do not silently expose the character.
+- Helmet removal/equip must have a readable animation, audio cue, and HUD state change.
+
+### Environmental rules
+
+- **Breathable:** Normal oxygen and safe atmospheric composition. Helmet may be removed.
+- **Low oxygen:** Helmet required; life-support oxygen is consumed while outside a safe breathable zone.
+- **Toxic / contaminated:** Helmet seal and filtration required. The HUD identifies the hazard.
+- **Vacuum / extreme pressure:** Helmet and full environmental protection required; helmet removal is blocked or causes a critical emergency only if the game mission explicitly permits that risk.
+
+### Gameplay and presentation
+
+- Show a clear helmet status indicator: ON / OFF / SEALING / OXYGEN LOW.
+- Use environmental sensors and warning audio before the player reaches a lethal exposure threshold.
+- Keep the face, hair, head mesh, helmet interior, and neck seal as separate production-ready components.
+- Helmet-off animations must blend cleanly into idle, movement, aiming, and dialogue. First-person and third-person states must stay synchronized.
+- NPC friendly soldiers may also remove helmets in safe hubs, briefings, and breathable locations to reinforce that they are human.
+
+### Character production requirements
+
+- Create two validated visual states: helmet equipped and helmet removed.
+- The helmet must attach to a defined head socket and support a visible stow/holster location or compact magnetic back attachment.
+- Build facial blendshapes or an equivalent facial animation solution for dialogue and expressions.
+- Do not make helmet removal alter the underlying human identity, body proportions, or armour silhouette.
+
 ## Gameplay readability
 
 - Cyan illumination identifies friendly FRONTIER VANGUARD equipment.
