@@ -51,7 +51,7 @@ button,select{pointer-events:auto;background:#082432;color:#dffaff;border:1px so
  <div id="leftHud" class="panel"><div class="stat"><div class="statline"><span>VITALITY</span><b id="healthText">100</b></div><div class="bar"><div id="healthBar" class="fill health"></div></div></div><div class="stat"><div class="statline"><span>SHIELD</span><b id="shieldText">100</b></div><div class="bar"><div id="shieldBar" class="fill shield"></div></div></div></div>
  <div id="rightHud" class="panel"><div id="ammo">30 <span>/ 120</span></div><div id="weapon">VX-7 ASSAULT RIFLE</div><div style="font-size:9px;color:#829eaa;margin-top:8px">AMMUNITION: UNLIMITED</div></div>
 </div>
-<div id="start"><div class="modal"><h1>NOVA<span>FRONTIER</span></h1><div class="sub">THIRD-PERSON COMBAT SIMULATOR</div><p style="font-size:12px;color:#d4eaf0">TRAINING GROUNDS // SECTOR 04</p><div class="modeChoices"><button id="desktopMode" class="selected">DESKTOP MODE</button><button id="mobileMode">MOBILE MODE</button></div><button id="startBtn">DEPLOY</button><div class="help" id="modeHelp"><b>W A S D</b> Move &nbsp; <b>SPACE</b> Jump<br><b>MOUSE</b> Aim &nbsp; <b>RIGHT CLICK</b> Hold to scope zoom<br><b>LEFT CLICK</b> Fire &nbsp; <b>SHIFT</b> Sprint<br><b>ESC</b> Pause</div><div id="settings">GRAPHICS <select id="quality"><option value="low">LOW (RECOMMENDED)</option><option value="medium">MEDIUM</option></select></div></div></div>
+<div id="start"><div class="modal"><h1>NOVA<span>FRONTIER</span></h1><div class="sub">THIRD-PERSON COMBAT SIMULATOR</div><p style="font-size:12px;color:#d4eaf0">TRAINING GROUNDS // SECTOR 04</p><div class="modeChoices"><button id="desktopMode" class="selected">DESKTOP MODE</button><button id="mobileMode">MOBILE MODE</button></div><button id="startBtn">DEPLOY</button><div class="help" id="modeHelp"><b>W A S D</b> Move &nbsp; <b>SPACE</b> Jump<br><b>MOUSE</b> Aim &nbsp; <b>RIGHT CLICK</b> Hold to scope zoom<br><b>LEFT CLICK</b> Fire &nbsp; <b>SHIFT</b> Sprint &nbsp; <b>C</b> Crouch<br><b>ESC</b> Pause</div><div id="settings">GRAPHICS <select id="quality"><option value="low">LOW (RECOMMENDED)</option><option value="medium">MEDIUM</option></select></div></div></div>
 <div id="pause" class="hidden"><div class="modal"><h1>MISSION <span>PAUSED</span></h1><div class="sub">SIMULATION SUSPENDED</div><button id="resumeBtn">RESUME</button><div class="help">Press ESC to return to combat</div></div></div>
 <div id="end" class="hidden"><div class="modal"><h1 id="endTitle">SECTOR <span>CLEAR</span></h1><div class="sub" id="endSub">ALL HOSTILE DRONES NEUTRALIZED</div><button id="againBtn">REDEPLOY</button></div></div>
 <script type="module">
@@ -221,7 +221,7 @@ loadGLTF(ASSETS.barricade).then(gltf=>{
 }).catch(error=>console.warn('NovaFrontier cover GLB unavailable; using procedural arena cover.',error));
 const tracers=[],muzzleFlashes=[];
 const ray=new THREE.Raycaster();let ammo=Infinity,reserve=Infinity,health=100,shield=100,kills=0,locked=false,paused=false,reloading=false,fireAt=0,quality='low';const keys={};let yaw=0,pitch=0;
-let wasmCore=null,wasmReady=false,pendingLookX=0,pendingLookY=0,weaponNoisePending=false;
+let wasmCore=null,wasmReady=false,pendingLookX=0,pendingLookY=0,weaponNoisePending=false,crouchTogglePending=false;
 import('./wasm/dist/nova_frontier_core.mjs').then(module=>module.default({locateFile:(path)=>new URL('./wasm/dist/'+path,import.meta.url).href})).then(core=>{
  wasmCore=core;wasmCore._nf_reset();wasmCore._nf_player_set_view(yaw*180/Math.PI,pitch*180/Math.PI);
  enemies.forEach(enemy=>enemy.hp=100);health=wasmCore._nf_player_health();wasmReady=true;hud();
@@ -240,7 +240,7 @@ document.addEventListener('mousemove',e=>{if(!locked)return;
  if(wasmReady){pendingLookX-=e.movementX*.126;pendingLookY+=e.movementY*.126;}
  else{yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-.55,Math.min(.45,pitch))}
 });
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyR')reload();if(e.code==='Escape'&&locked)document.exitPointerLock()});document.addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyC')crouchTogglePending=true;if(e.code==='KeyR')reload();if(e.code==='Escape'&&locked)document.exitPointerLock()});document.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('mousedown',e=>{if(controlMode!=='desktop'||!locked)return;if(e.button===2){aiming=true;e.preventDefault()}if(e.button===0)shoot()});document.addEventListener('mouseup',e=>{if(e.button===2)aiming=false});
 // Mobile FPS controls: left virtual joystick, right swipe-look, hold-to-fire.
 const movePad=el('movePad'),moveKnob=el('moveKnob'),lookPad=el('lookPad');
@@ -290,23 +290,26 @@ const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);
  if(controlMode==='mobile'){move=THREE.MathUtils.clamp(move-mobileMoveY,-1,1);strafe=THREE.MathUtils.clamp(strafe+mobileMoveX,-1,1)}
  let speed=controlMode==='desktop'&&keys.ShiftLeft?8:5;
  if(wasmReady){
-  wasmCore._nf_player_update(strafe,move,pendingLookX,pendingLookY,keys.ShiftLeft?1:0,0,(controlMode==='desktop'&&keys.Space)?1:0,grounded?1:0,dt);
-  pendingLookX=0;pendingLookY=0;
+  wasmCore._nf_player_update(strafe,move,pendingLookX,pendingLookY,keys.ShiftLeft?1:0,crouchTogglePending?1:0,(controlMode==='desktop'&&keys.Space)?1:0,grounded?1:0,dt);
+  pendingLookX=0;pendingLookY=0;crouchTogglePending=false;
   yaw=wasmCore._nf_player_yaw()*Math.PI/180;pitch=wasmCore._nf_player_pitch()*Math.PI/180;
   strafe=wasmCore._nf_player_move_x();move=wasmCore._nf_player_move_y();
-  speed=wasmCore._nf_player_speed()/90;
+  speed=wasmCore._nf_player_speed()/90;player.scale.y=wasmCore._nf_player_crouched()?0.78:1;
   const jumpVelocity=wasmCore._nf_player_jump_velocity();
   if(jumpVelocity>0&&grounded){velocityY=jumpVelocity/80;grounded=false;keys.Space=false}
   wasmCore._nf_weapon_tick(dt);
  }
  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
- if(!wasmReady&&controlMode==='desktop'&&keys.Space&&grounded){velocityY=6.5;grounded=false;keys.Space=false}if(controlMode==='desktop'){velocityY-=18*dt;player.position.y+=velocityY*dt;if(player.position.y<=0){player.position.y=0;velocityY=0;grounded=true}}player.position.addScaledVector(forward,move*speed*dt);player.position.addScaledVector(right,strafe*speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-28.5,28.5);player.position.z=THREE.MathUtils.clamp(player.position.z,-28.5,19);player.rotation.y=yaw;const moving=Math.abs(move)>.08||Math.abs(strafe)>.08;legs[0].rotation.x=moving?Math.sin(performance.now()*.012)*.48:0;legs[1].rotation.x=-legs[0].rotation.x;const target=new THREE.Vector3(player.position.x,player.position.y+1.35,player.position.z);const cameraDistance=controlMode==='desktop'&&aiming?7.4:5.4;const cameraHeight=controlMode==='desktop'&&aiming?2.95:2.65;const back=new THREE.Vector3(Math.sin(yaw)*cameraDistance,cameraHeight,Math.cos(yaw)*cameraDistance);camera.position.copy(target).add(back);const aim=target.clone().add(new THREE.Vector3(-Math.sin(yaw)*Math.sin(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.sin(pitch)).multiplyScalar(8));camera.lookAt(aim);const targetFov=controlMode==='desktop'&&aiming?48:70;camera.fov+=(targetFov-camera.fov)*Math.min(1,dt*12);camera.updateProjectionMatrix();document.body.classList.toggle('scope-active',controlMode==='desktop'&&aiming);if(controlMode==='mobile'&&mobileFiring)shoot()}for(let i=0;i<enemies.length;i++){const e=enemies[i];if(e.alive){
+ if(!wasmReady&&controlMode==='desktop'&&keys.Space&&grounded){velocityY=6.5;grounded=false;keys.Space=false}if(controlMode==='desktop'){velocityY-=18*dt;player.position.y+=velocityY*dt;if(player.position.y<=0){player.position.y=0;velocityY=0;grounded=true}}player.position.addScaledVector(forward,move*speed*dt);player.position.addScaledVector(right,strafe*speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-28.5,28.5);player.position.z=THREE.MathUtils.clamp(player.position.z,-28.5,19);player.rotation.y=yaw;const moving=Math.abs(move)>.08||Math.abs(strafe)>.08;legs[0].rotation.x=moving?Math.sin(performance.now()*.012)*.48:0;legs[1].rotation.x=-legs[0].rotation.x;const target=new THREE.Vector3(player.position.x,player.position.y+(wasmReady&&wasmCore._nf_player_crouched()?1.05:1.35),player.position.z);const cameraDistance=controlMode==='desktop'&&aiming?7.4:5.4;const cameraHeight=controlMode==='desktop'&&aiming?2.95:2.65;const back=new THREE.Vector3(Math.sin(yaw)*cameraDistance,cameraHeight,Math.cos(yaw)*cameraDistance);camera.position.copy(target).add(back);const aim=target.clone().add(new THREE.Vector3(-Math.sin(yaw)*Math.sin(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.sin(pitch)).multiplyScalar(8));camera.lookAt(aim);const targetFov=controlMode==='desktop'&&aiming?48:70;camera.fov+=(targetFov-camera.fov)*Math.min(1,dt*12);camera.updateProjectionMatrix();document.body.classList.toggle('scope-active',controlMode==='desktop'&&aiming);if(controlMode==='mobile'&&mobileFiring)shoot()}for(let i=0;i<enemies.length;i++){const e=enemies[i];if(e.alive){
  let aiState=0;
  if(wasmReady){
-  const dx=player.position.x-e.g.position.x,dz=player.position.z-e.g.position.z,distance=Math.hypot(dx,dz);
-  aiState=wasmCore._nf_enemy_update(i,distance<=18?1:0,weaponNoisePending?1:0,distance*100,e.hp,dt);
+  const playerDx=player.position.x-e.g.position.x,playerDz=player.position.z-e.g.position.z,playerDistance=Math.hypot(playerDx,playerDz);
+  aiState=wasmCore._nf_enemy_update(i,playerDistance<=18?1:0,weaponNoisePending?1:0,player.position.x*100,player.position.y*100,player.position.z*100,playerDistance*100,e.hp,dt);
   if(aiState===2||aiState===1||aiState===4){
-   if(distance>.75){e.g.position.x+=(dx/distance)*2.15*dt;e.g.position.z+=(dz/distance)*2.15*dt;e.g.rotation.y=Math.atan2(dx,dz)}
+   let targetX=player.position.x,targetZ=player.position.z;
+   if(aiState!==2&&wasmCore._nf_enemy_has_target(i)){targetX=wasmCore._nf_enemy_target_x(i)/100;targetZ=wasmCore._nf_enemy_target_z(i)/100}
+   const dx=targetX-e.g.position.x,dz=targetZ-e.g.position.z,targetDistance=Math.hypot(dx,dz);
+   if(targetDistance>.75){e.g.position.x+=(dx/targetDistance)*2.15*dt;e.g.position.z+=(dz/targetDistance)*2.15*dt;e.g.rotation.y=Math.atan2(dx,dz)}
   }
   if(aiState===3){
    e.attackTimer=(e.attackTimer||0)+dt;
