@@ -63,6 +63,8 @@ EMSCRIPTEN_KEEPALIVE void nf_player_update(float strafe, float forward,
 EMSCRIPTEN_KEEPALIVE float nf_player_yaw() { return player_state.yaw_degrees; }
 EMSCRIPTEN_KEEPALIVE float nf_player_pitch() { return player_state.pitch_degrees; }
 EMSCRIPTEN_KEEPALIVE float nf_player_speed() { return player_state.movement_speed; }
+EMSCRIPTEN_KEEPALIVE float nf_player_move_x() { return player_state.normalized_move.x; }
+EMSCRIPTEN_KEEPALIVE float nf_player_move_y() { return player_state.normalized_move.y; }
 EMSCRIPTEN_KEEPALIVE float nf_player_jump_velocity() { return player_state.jump_velocity; }
 EMSCRIPTEN_KEEPALIVE int nf_player_sprinting() { return player_state.sprinting ? 1 : 0; }
 EMSCRIPTEN_KEEPALIVE int nf_player_crouched() { return player_state.crouched ? 1 : 0; }
