@@ -25,8 +25,8 @@ WeaponCombat make_weapon() {
 }
 WeaponCombat weapon = make_weapon();
 Health player_health{100};
-std::array<Health, 6> enemy_health{};
-std::array<EnemyCombatAI, 6> enemy_ai{};
+std::array<Health, 6> enemy_health{Health{100}, Health{100}, Health{100}, Health{100}, Health{100}, Health{100}};
+std::array<EnemyCombatAI, 6> enemy_ai{EnemyCombatAI{}, EnemyCombatAI{}, EnemyCombatAI{}, EnemyCombatAI{}, EnemyCombatAI{}, EnemyCombatAI{}};
 PlayerFrameState player_state{};
 WeaponShotFeedback last_shot{};
 }
