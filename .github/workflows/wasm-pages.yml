@@ -1,0 +1,120 @@
+name: NovaFrontier WebAssembly Build
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nova-frontier-wasm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          persist-credentials: true
+
+      - name: Set up Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      - name: Compile portable C++ gameplay core to WebAssembly
+        shell: bash
+        run: |
+          mkdir -p Prototype/wasm/dist
+          em++ -std=c++17 -O3 -DNDEBUG -I Source/Core \
+            WebAssembly/bridge.cpp Source/Core/*.cpp \
+            -s MODULARIZE=1 \
+            -s EXPORT_ES6=1 \
+            -s EXPORT_NAME=NovaFrontierCore \
+            -s ENVIRONMENT=web,worker,node \
+            -s ALLOW_MEMORY_GROWTH=1 \
+            -s NO_EXIT_RUNTIME=1 \
+            -s EXPORTED_FUNCTIONS='["_nf_reset","_nf_player_set_view","_nf_player_update","_nf_player_yaw","_nf_player_pitch","_nf_player_speed","_nf_player_move_x","_nf_player_move_y","_nf_player_jump_velocity","_nf_player_sprinting","_nf_player_crouched","_nf_weapon_tick","_nf_weapon_fire","_nf_weapon_spread","_nf_weapon_recoil","_nf_enemy_update","_nf_enemy_has_target","_nf_enemy_target_x","_nf_enemy_target_y","_nf_enemy_target_z","_nf_enemy_damage","_nf_enemy_health","_nf_player_damage","_nf_player_health"]' \
+            -o Prototype/wasm/dist/nova_frontier_core.mjs
+
+      - name: Verify generated WebAssembly outputs
+        run: |
+          test -s Prototype/wasm/dist/nova_frontier_core.mjs
+          test -s Prototype/wasm/dist/nova_frontier_core.wasm
+          ls -lh Prototype/wasm/dist/
+
+      - name: Check browser module syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("Prototype/index.html").read_text(encoding="utf-8")
+          marker = '<script type="module">'
+          start = source.rfind(marker)
+          if start < 0:
+              raise SystemExit("Main browser module script was not found")
+          start = source.find(">", start) + 1
+          end = source.find("</script>", start)
+          if end < 0:
+              raise SystemExit("Main browser module script is not closed")
+          Path("/tmp/nova-frontier-browser.mjs").write_text(source[start:end], encoding="utf-8")
+          PY
+          node --check /tmp/nova-frontier-browser.mjs
+
+      - name: Smoke-test compiled C++ gameplay through Node
+        run: |
+          node --input-type=module <<'JS'
+          import createNovaFrontierCore from './Prototype/wasm/dist/nova_frontier_core.mjs';
+          const core = await createNovaFrontierCore({
+            locateFile: (path) => new URL('./Prototype/wasm/dist/' + path, import.meta.url).href
+          });
+          const assert = (condition, message) => { if (!condition) throw new Error(message); };
+          core._nf_reset();
+          core._nf_player_update(0, 1, 0, 0, 1, 0, 0, 1, 1 / 60);
+          assert(core._nf_player_speed() === 700, 'C++ sprint speed did not reach the browser bridge');
+          core._nf_player_update(0, 1, 0, 0, 0, 1, 0, 1, 1 / 60);
+          assert(core._nf_player_crouched() === 1 && core._nf_player_speed() === 220, 'C++ crouch state failed');
+          core._nf_reset();
+          assert(core._nf_weapon_fire() === 1, 'C++ weapon did not fire');
+          assert(core._nf_weapon_fire() === 0, 'C++ weapon cooldown was bypassed');
+          core._nf_weapon_tick(0.15);
+          assert(core._nf_weapon_fire() === 1, 'C++ weapon cooldown did not recover');
+          core._nf_reset();
+          assert(core._nf_enemy_update(0, 1, 0, 0, 0, 0, 100, 100, 1 / 60) === 3, 'C++ enemy did not enter attack state at close range');
+          core._nf_enemy_update(1, 1, 0, 123, 0, 456, 500, 100, 1 / 60);
+          core._nf_enemy_update(1, 0, 0, 900, 0, 900, 500, 100, 1 / 60);
+          assert(core._nf_enemy_has_target(1) === 1, 'C++ perception memory lost the last-known target');
+          assert(core._nf_enemy_target_x(1) === 123 && core._nf_enemy_target_z(1) === 456, 'C++ perception memory returned the wrong target');
+          assert(core._nf_enemy_damage(0, 34) === 66, 'C++ enemy health/damage rule failed');
+          assert(core._nf_player_damage(3) === 97, 'C++ player health/damage rule failed');
+          console.log('NovaFrontier C++ WebAssembly smoke tests passed.');
+          JS
+
+      - name: Upload compiled WebAssembly artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-frontier-webassembly
+          path: Prototype/wasm/dist/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Commit generated WebAssembly for branch-based GitHub Pages
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Prototype/wasm/dist/nova_frontier_core.mjs Prototype/wasm/dist/nova_frontier_core.wasm
+          if ! git diff --cached --quiet; then
+            git commit -m "build: refresh browser WebAssembly gameplay module [skip ci]"
+            git fetch origin "${GITHUB_REF_NAME}"
+            git rebase "origin/${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "WebAssembly output is already up to date."
+          fi

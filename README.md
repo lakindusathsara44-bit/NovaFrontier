@@ -21,3 +21,12 @@ On Windows, run these commands from Developer PowerShell or a terminal where CMa
 
 ## Integration boundary
 This library is not an Unreal project and does not provide rendering, input, animation, audio, networking, or a playable build. The next integration step is to wrap these tested rules in Unreal `UActorComponent` classes and connect them to Enhanced Input and the HUD after the engine version/toolchain is validated.
+
+
+## Browser prototype integration
+
+The Three.js browser training prototype can use the portable C++17 gameplay core through Emscripten/WebAssembly. The browser bridge currently connects the player controller, weapon combat rules, enemy combat AI, enemy perception memory, and health rules. Build and asset details are documented in [Docs/WEBASSEMBLY_AND_ASSETS.md](Docs/WEBASSEMBLY_AND_ASSETS.md).
+
+- Play: https://lakindusathsara44-bit.github.io/NovaFrontier/Prototype/
+- Browser prototype notes: [Prototype/README.md](Prototype/README.md)
+- External CC0 asset credits: [Prototype/ASSET_CREDITS.md](Prototype/ASSET_CREDITS.md)
