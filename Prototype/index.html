@@ -210,15 +210,28 @@ part(rifle,new THREE.BoxGeometry(.035,.035,.32),gunGlow,.105,.025,-.48);
 part(rifle,new THREE.BoxGeometry(.08,.09,.12),gunEdge,0,.1,-.88);
 part(rifle,new THREE.BoxGeometry(.09,.06,.1),gunEdge,0,.13,.12);
 scene.add(camera);
-// Load the user's uploaded Exo-Suit Soldier GLB from the repository root.
- // Keep the procedural powered armour visible until the external model has loaded successfully.
- // If the GLB fails, Vanguard-01 remains fully playable with the procedural fallback.
- const proceduralSuitParts=[...player.children];
+// Load the uploaded Exo-Suit Soldier. Keep the procedural Vanguard visible
+ // until the GLB is confirmed to contain renderable meshes and valid dimensions.
+ const proceduralSuitParts=[...player.children].filter(part=>part!==rifle);
  let playerSuitMixer=null,playerSuitActions={};
  loadGLTF(ASSETS.player).then(gltf=>{
-  const model=fitAssetToHeight(gltf.scene.clone(true),1.95);
+  const source=gltf.scene;
+  let meshCount=0;
+  source.traverse(node=>{if(node.isMesh){meshCount++;node.visible=true;node.frustumCulled=false;}});
+  if(!meshCount)throw new Error('Exo-Suit GLB contains no renderable meshes');
+  // SkeletonUtils.clone is required for correctly cloning rigged/skinned characters.
+  return import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js')
+   .then(({clone})=>({gltf,model:clone(source)}));
+ }).then(({gltf,model})=>{
+  fitAssetToHeight(model,1.95);
   model.rotation.y=Math.PI;
+  model.position.y=Math.max(0,model.position.y);
+  model.traverse(node=>{if(node.isMesh){node.visible=true;node.frustumCulled=false;if(node.material){const materials=Array.isArray(node.material)?node.material:[node.material];for(const material of materials){material.visible=true;material.needsUpdate=true;}}}});
   player.add(model);
+  model.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(model);
+  const size=bounds.getSize(new THREE.Vector3());
+  if(!Number.isFinite(size.y)||size.y<1.2)throw new Error('Exo-Suit model bounds are invalid after fitting');
   for(const part of proceduralSuitParts)part.visible=false;
   if(gltf.animations&&gltf.animations.length){
    playerSuitMixer=new THREE.AnimationMixer(model);
@@ -231,8 +244,8 @@ scene.add(camera);
    playerSuitActions.idle.play();
   }
   player.userData.externalSuit=true;
-  console.info('NovaFrontier Vanguard-01 Exo-Suit Soldier loaded.',gltf.animations.map(a=>a.name));
- }).catch(error=>console.warn('NovaFrontier exosuit GLB unavailable; keeping procedural powered-armour fallback.',error));
+  console.info('NovaFrontier Exo-Suit loaded:',{height:size.y,animations:gltf.animations.map(a=>a.name)});
+ }).catch(error=>console.warn('NovaFrontier exosuit GLB failed validation; procedural Vanguard remains visible.',error));
 loadGLTF(ASSETS.rifle).then(gltf=>{
  const weaponModel=fitAssetToHeight(gltf.scene.clone(true),0.58);
  weaponModel.rotation.set(0,Math.PI,0);weaponModel.position.set(.29,1.23,-.43);weaponModel.userData.externalWeapon=true;
