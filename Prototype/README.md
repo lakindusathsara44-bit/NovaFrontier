@@ -10,13 +10,13 @@ A lightweight Three.js browser combat prototype. The renderer stays in Three.js 
 
 ## Controls
 
-- Desktop: WASD move, mouse aim, left click fire, right click hold to scope, Shift sprint, Space jump, Esc pause.
+- Desktop: WASD move, mouse aim, left click fire, right click hold to scope, Shift sprint, C crouch, Space jump, Esc pause.
 - Mobile: left virtual joystick move, right-side swipe aim, hold FIRE to shoot.
 - Ammunition remains unlimited in this training build.
 
 ## C++ gameplay integration
 
-The browser imports `wasm/dist/nova_frontier_core.mjs` and its `.wasm` companion. C++ owns player movement state and look limits, weapon cadence/spread/recoil, enemy AI state transitions, and player/enemy health. Three.js applies those results to the scene and remains responsible for rendering, world-space movement, collision, and visual effects.
+The browser imports `wasm/dist/nova_frontier_core.mjs` and its `.wasm` companion. C++ owns player movement state and look limits, weapon cadence/spread/recoil, enemy AI state transitions, enemy perception memory/last-known targets, and player/enemy health. Three.js applies those results to the scene and remains responsible for rendering, world-space movement, collision, and visual effects.
 
 The `NovaFrontier WebAssembly Build` GitHub Actions workflow compiles the C++ core with Emscripten on pushes to `main` and `feature/**`, then commits the generated module files back to that branch. The existing branch-based GitHub Pages publishing setup can then serve the C++ core. On a local checkout, run the Emscripten command in `Docs/WEBASSEMBLY_AND_ASSETS.md` before launching if you want the C++ core active. If the module is missing, the prototype visibly reports JavaScript fallback mode.
 
