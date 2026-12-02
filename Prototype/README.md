@@ -22,7 +22,7 @@ The `NovaFrontier WebAssembly Build` GitHub Actions workflow compiles the C++ co
 
 ## External assets
 
-The soldier, robot, assault rifle, and arena barricade use small CC0 GLB models loaded from the asset library documented in [ASSET_CREDITS.md](./ASSET_CREDITS.md). Procedural models remain available as fallbacks if the asset host is unavailable.
+Vanguard-01 retains the original powered-armour character. The hostile robot, assault rifle, and arena barricades use small CC0 GLB models loaded from the asset library documented in [ASSET_CREDITS.md](./ASSET_CREDITS.md). The procedural robot and rifle remain available as fallbacks if the asset host is unavailable.
 
 ## Prototype scope
 
