@@ -109,7 +109,7 @@ loadGLTF(ASSETS.robot).then(gltf=>{
  for(const enemy of enemies){
   const model=addAssetClone(gltf,enemy.g,1.65);
   model.rotation.y=Math.PI;
-  enemy.g.children.filter(child=>child!==model).forEach(child=>child.visible=false);
+  enemy.g.children.filter(child=>child!==model).forEach(child=>enemy.g.remove(child));
   enemy.g.position.y=0;enemy.externalModel=true;
  }
 }).catch(error=>console.warn('NovaFrontier robot GLB unavailable; using procedural fallback.',error));
