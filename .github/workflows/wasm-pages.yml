@@ -1,0 +1,73 @@
+name: NovaFrontier WebAssembly + Pages
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: nova-frontier-pages
+  cancel-in-progress: true
+
+jobs:
+  build-wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      - name: Compile portable C++ gameplay core to WebAssembly
+        shell: bash
+        run: |
+          mkdir -p Prototype/wasm/dist
+          em++ -std=c++17 -O3 -DNDEBUG -I Source/Core \
+            WebAssembly/bridge.cpp Source/Core/*.cpp \
+            -s MODULARIZE=1 \
+            -s EXPORT_ES6=1 \
+            -s EXPORT_NAME=NovaFrontierCore \
+            -s ENVIRONMENT=web,worker \
+            -s ALLOW_MEMORY_GROWTH=1 \
+            -s NO_EXIT_RUNTIME=1 \
+            -s EXPORTED_FUNCTIONS='["_nf_reset","_nf_player_set_view","_nf_player_update","_nf_player_yaw","_nf_player_pitch","_nf_player_speed","_nf_player_jump_velocity","_nf_player_sprinting","_nf_player_crouched","_nf_weapon_tick","_nf_weapon_fire","_nf_weapon_spread","_nf_weapon_recoil","_nf_enemy_update","_nf_enemy_damage","_nf_enemy_health","_nf_player_damage","_nf_player_health"]' \
+            -o Prototype/wasm/dist/nova_frontier_core.mjs
+
+      - name: Verify generated WebAssembly outputs
+        run: |
+          test -s Prototype/wasm/dist/nova_frontier_core.mjs
+          test -s Prototype/wasm/dist/nova_frontier_core.wasm
+          ls -lh Prototype/wasm/dist/
+
+      - name: Prepare GitHub Pages site
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          mkdir -p _site
+          cp index.html _site/index.html
+          cp -R Prototype _site/Prototype
+
+      - name: Configure GitHub Pages
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        id: deployment
+        uses: actions/deploy-pages@v4
