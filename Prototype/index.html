@@ -325,13 +325,14 @@ function shoot(){
  fireAt=now;hud();rifle.position.z=-.4;setTimeout(()=>rifle.position.z=-.48,65);
  camera.updateMatrixWorld();rifle.updateMatrixWorld();
  const spreadX=(Math.random()-.5)*spread*.0018,spreadY=(Math.random()-.5)*spread*.0018;
+ // Camera determines the intended aim point, but the projectile itself starts at the rifle muzzle.
  ray.setFromCamera(new THREE.Vector2(spreadX,spreadY),camera);
  const aimDirection=ray.ray.direction.clone().normalize();
  const aimPoint=ray.ray.origin.clone().addScaledVector(aimDirection,100);
  const muzzleWorld=new THREE.Vector3();
  if(externalWeaponModel&&externalWeaponModel.userData.mounted){
-  // Find the forward-most point of the actual visible rifle in the firing direction.
   externalWeaponModel.updateWorldMatrix(true,true);
+  // Approximate the barrel tip as the weapon's forward-most world-space bound.
   const weaponBounds=new THREE.Box3().setFromObject(externalWeaponModel);
   if(!weaponBounds.isEmpty()){
    const corners=[];
@@ -344,6 +345,8 @@ function shoot(){
   rifle.localToWorld(muzzleWorld.set(0,.005,-1.25));
  }
  const shotDirection=aimPoint.clone().sub(muzzleWorld).normalize();
+ // Hit detection must use the same muzzle-origin trajectory as the visible tracer.
+ ray.set(muzzleWorld,shotDirection);
  const tracer=new THREE.Mesh(new THREE.CylinderGeometry(.014,.014,.82,6),new THREE.MeshBasicMaterial({color:0xffd36b}));
  tracer.position.copy(muzzleWorld).addScaledVector(shotDirection,.45);tracer.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),shotDirection);scene.add(tracer);tracers.push({mesh:tracer,direction:shotDirection,life:.22});
  const flash=new THREE.Mesh(new THREE.SphereGeometry(.105,6,5),new THREE.MeshBasicMaterial({color:0xfff0a0}));flash.position.copy(muzzleWorld);scene.add(flash);muzzleFlashes.push({mesh:flash,life:.065});
