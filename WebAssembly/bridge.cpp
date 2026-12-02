@@ -11,7 +11,13 @@
 namespace {
 using namespace novafrontier;
 
-FirstPersonController player;
+PlayerConfig make_player_config() {
+    PlayerConfig config{};
+    config.minimum_pitch = -31.5F;
+    config.maximum_pitch = 25.8F;
+    return config;
+}
+FirstPersonController player{make_player_config()};
 WeaponCombat make_weapon() {
     WeaponCombatConfig config{};
     config.ammunition.magazine_capacity = 1000000;
@@ -36,7 +42,7 @@ WeaponShotFeedback last_shot{};
 
 extern "C" {
 EMSCRIPTEN_KEEPALIVE void nf_reset() {
-    player = FirstPersonController{};
+    player = FirstPersonController{make_player_config()};
     weapon = make_weapon();
     player_health.reset();
     for (auto& health : enemy_health) health.reset();
