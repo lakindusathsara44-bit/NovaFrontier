@@ -112,6 +112,8 @@ jobs:
           git add Prototype/wasm/dist/nova_frontier_core.mjs Prototype/wasm/dist/nova_frontier_core.wasm
           if ! git diff --cached --quiet; then
             git commit -m "build: refresh browser WebAssembly gameplay module [skip ci]"
+            git fetch origin "${GITHUB_REF_NAME}"
+            git rebase "origin/${GITHUB_REF_NAME}"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           else
             echo "WebAssembly output is already up to date."
