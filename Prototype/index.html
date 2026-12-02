@@ -225,6 +225,15 @@ scene.add(camera);
   externalWeaponModel.position.set(0,0.015,-0.075);
   externalWeaponModel.rotation.set(0,Math.PI,0);
   externalWeaponModel.userData.mounted=true;
+  // Infer the barrel axis from the longest dimension of the weapon's local bounds.
+  externalWeaponModel.updateWorldMatrix(true,true);
+  const invWeaponWorld=externalWeaponModel.matrixWorld.clone().invert();
+  const worldBounds=new THREE.Box3().setFromObject(externalWeaponModel);
+  const localBounds=new THREE.Box3();
+  for(const x of [worldBounds.min.x,worldBounds.max.x])for(const y of [worldBounds.min.y,worldBounds.max.y])for(const z of [worldBounds.min.z,worldBounds.max.z])localBounds.expandByPoint(new THREE.Vector3(x,y,z).applyMatrix4(invWeaponWorld));
+  const weaponSize=localBounds.getSize(new THREE.Vector3());
+  const axisIndex=weaponSize.x>=weaponSize.y&&weaponSize.x>=weaponSize.z?0:(weaponSize.y>=weaponSize.z?1:2);
+  externalWeaponModel.userData.barrelAxisLocal=new THREE.Vector3(axisIndex===0?1:0,axisIndex===1?1:0,axisIndex===2?1:0);
   rifle.visible=false;
  }
  loadGLTF(ASSETS.player).then(gltf=>{
@@ -325,33 +334,32 @@ function shoot(){
  fireAt=now;hud();rifle.position.z=-.4;setTimeout(()=>rifle.position.z=-.48,65);
  camera.updateMatrixWorld();rifle.updateMatrixWorld();
  const spreadX=(Math.random()-.5)*spread*.0018,spreadY=(Math.random()-.5)*spread*.0018;
- // Camera determines the intended aim point, but the projectile itself starts at the rifle muzzle.
+ // The crosshair/camera ray is authoritative for aiming and hit detection.
  ray.setFromCamera(new THREE.Vector2(spreadX,spreadY),camera);
  const aimDirection=ray.ray.direction.clone().normalize();
- const aimPoint=ray.ray.origin.clone().addScaledVector(aimDirection,100);
+ const objs=enemies.filter(e=>e.alive).flatMap(e=>{const meshes=[];e.g.traverse(o=>{if(o.isMesh)meshes.push(o)});return meshes});
+ const hits=ray.intersectObjects(objs,false);
+ const aimPoint=hits.length?hits[0].point.clone():ray.ray.origin.clone().addScaledVector(aimDirection,100);
  const muzzleWorld=new THREE.Vector3();
  if(externalWeaponModel&&externalWeaponModel.userData.mounted){
   externalWeaponModel.updateWorldMatrix(true,true);
-  // Approximate the barrel tip as the weapon's forward-most world-space bound.
   const weaponBounds=new THREE.Box3().setFromObject(externalWeaponModel);
   if(!weaponBounds.isEmpty()){
    const corners=[];
    for(const x of [weaponBounds.min.x,weaponBounds.max.x])for(const y of [weaponBounds.min.y,weaponBounds.max.y])for(const z of [weaponBounds.min.z,weaponBounds.max.z])corners.push(new THREE.Vector3(x,y,z));
    corners.sort((a,b)=>b.dot(aimDirection)-a.dot(aimDirection));
    muzzleWorld.copy(corners[0]);
-  }else muzzleWorld.copy(externalWeaponModel.getWorldPosition(new THREE.Vector3()));
+  }else externalWeaponModel.getWorldPosition(muzzleWorld);
  }else{
   rifle.updateWorldMatrix(true,false);
   rifle.localToWorld(muzzleWorld.set(0,.005,-1.25));
  }
+ // Tracer visibly travels from the barrel toward the exact crosshair hit point.
  const shotDirection=aimPoint.clone().sub(muzzleWorld).normalize();
- // Hit detection must use the same muzzle-origin trajectory as the visible tracer.
- ray.set(muzzleWorld,shotDirection);
- const tracer=new THREE.Mesh(new THREE.CylinderGeometry(.014,.014,.82,6),new THREE.MeshBasicMaterial({color:0xffd36b}));
- tracer.position.copy(muzzleWorld).addScaledVector(shotDirection,.45);tracer.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),shotDirection);scene.add(tracer);tracers.push({mesh:tracer,direction:shotDirection,life:.22});
+ const tracerLength=Math.min(100,muzzleWorld.distanceTo(aimPoint));
+ const tracer=new THREE.Mesh(new THREE.CylinderGeometry(.014,.014,Math.max(.2,tracerLength),6),new THREE.MeshBasicMaterial({color:0xffd36b}));
+ tracer.position.copy(muzzleWorld).addScaledVector(shotDirection,Math.max(.1,tracerLength*.5));tracer.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),shotDirection);scene.add(tracer);tracers.push({mesh:tracer,direction:shotDirection,life:.22});
  const flash=new THREE.Mesh(new THREE.SphereGeometry(.105,6,5),new THREE.MeshBasicMaterial({color:0xfff0a0}));flash.position.copy(muzzleWorld);scene.add(flash);muzzleFlashes.push({mesh:flash,life:.065});
- const objs=enemies.filter(e=>e.alive).flatMap(e=>{const meshes=[];e.g.traverse(o=>{if(o.isMesh)meshes.push(o)});return meshes});
- const hits=ray.intersectObjects(objs,false);
  if(hits.length){
   const hitObject=hits[0].object,e=enemies.find(v=>v.alive&&v.g.getObjectById(hitObject.id));
   if(e){
@@ -380,7 +388,7 @@ const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);
   wasmCore._nf_weapon_tick(dt);
  }
  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
- if(!wasmReady&&controlMode==='desktop'&&keys.Space&&grounded){velocityY=6.5;grounded=false;keys.Space=false}if(controlMode==='desktop'){velocityY-=18*dt;player.position.y+=velocityY*dt;if(player.position.y<=0){player.position.y=0;velocityY=0;grounded=true}}player.position.addScaledVector(forward,move*speed*dt);player.position.addScaledVector(right,strafe*speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-28.5,28.5);player.position.z=THREE.MathUtils.clamp(player.position.z,-28.5,19);player.rotation.y=yaw;moving=Math.abs(move)>.08||Math.abs(strafe)>.08;legs[0].rotation.x=moving?Math.sin(performance.now()*.012)*.48:0;legs[1].rotation.x=-legs[0].rotation.x;const target=new THREE.Vector3(player.position.x,player.position.y+(wasmReady&&wasmCore._nf_player_crouched()?1.05:1.35),player.position.z);const cameraDistance=controlMode==='desktop'&&aiming?7.4:5.4;const cameraHeight=controlMode==='desktop'&&aiming?2.95:2.65;const back=new THREE.Vector3(Math.sin(yaw)*cameraDistance,cameraHeight,Math.cos(yaw)*cameraDistance);camera.position.copy(target).add(back);const aim=target.clone().add(new THREE.Vector3(-Math.sin(yaw)*Math.sin(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.sin(pitch)).multiplyScalar(8));camera.lookAt(aim);camera.updateMatrixWorld(true);if(externalWeaponModel&&externalWeaponModel.userData.mounted){const weaponAimPoint=new THREE.Vector3();camera.getWorldDirection(weaponAimPoint);weaponAimPoint.multiplyScalar(100).add(camera.position);externalWeaponModel.lookAt(weaponAimPoint);}const targetFov=controlMode==='desktop'&&aiming?48:70;camera.fov+=(targetFov-camera.fov)*Math.min(1,dt*12);camera.updateProjectionMatrix();document.body.classList.toggle('scope-active',controlMode==='desktop'&&aiming);if(controlMode==='mobile'&&mobileFiring)shoot()}for(let i=0;i<enemies.length;i++){const e=enemies[i];if(e.alive){
+ if(!wasmReady&&controlMode==='desktop'&&keys.Space&&grounded){velocityY=6.5;grounded=false;keys.Space=false}if(controlMode==='desktop'){velocityY-=18*dt;player.position.y+=velocityY*dt;if(player.position.y<=0){player.position.y=0;velocityY=0;grounded=true}}player.position.addScaledVector(forward,move*speed*dt);player.position.addScaledVector(right,strafe*speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-28.5,28.5);player.position.z=THREE.MathUtils.clamp(player.position.z,-28.5,19);player.rotation.y=yaw;moving=Math.abs(move)>.08||Math.abs(strafe)>.08;legs[0].rotation.x=moving?Math.sin(performance.now()*.012)*.48:0;legs[1].rotation.x=-legs[0].rotation.x;const target=new THREE.Vector3(player.position.x,player.position.y+(wasmReady&&wasmCore._nf_player_crouched()?1.05:1.35),player.position.z);const cameraDistance=controlMode==='desktop'&&aiming?7.4:5.4;const cameraHeight=controlMode==='desktop'&&aiming?2.95:2.65;const back=new THREE.Vector3(Math.sin(yaw)*cameraDistance,cameraHeight,Math.cos(yaw)*cameraDistance);camera.position.copy(target).add(back);const aim=target.clone().add(new THREE.Vector3(-Math.sin(yaw)*Math.sin(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.sin(pitch)).multiplyScalar(8));camera.lookAt(aim);camera.updateMatrixWorld(true);if(externalWeaponModel&&externalWeaponModel.userData.mounted&&externalWeaponModel.userData.barrelAxisLocal){externalWeaponModel.updateWorldMatrix(true,false);const parentQ=externalWeaponModel.parent.getWorldQuaternion(new THREE.Quaternion());const worldQ=externalWeaponModel.getWorldQuaternion(new THREE.Quaternion());const barrelAxis=externalWeaponModel.userData.barrelAxisLocal.clone().applyQuaternion(worldQ).normalize();const cameraForward=camera.getWorldDirection(new THREE.Vector3()).normalize();if(!externalWeaponModel.userData.barrelAxisSign){externalWeaponModel.userData.barrelAxisSign=barrelAxis.dot(cameraForward)<0?-1:1;}barrelAxis.multiplyScalar(externalWeaponModel.userData.barrelAxisSign);const correction=new THREE.Quaternion().setFromUnitVectors(barrelAxis,cameraForward);worldQ.premultiply(correction);externalWeaponModel.quaternion.copy(parentQ.invert().multiply(worldQ));}const targetFov=controlMode==='desktop'&&aiming?48:70;camera.fov+=(targetFov-camera.fov)*Math.min(1,dt*12);camera.updateProjectionMatrix();document.body.classList.toggle('scope-active',controlMode==='desktop'&&aiming);if(controlMode==='mobile'&&mobileFiring)shoot()}for(let i=0;i<enemies.length;i++){const e=enemies[i];if(e.alive){
  let aiState=0;
  if(wasmReady){
   const eyeOrigin=new THREE.Vector3(e.g.position.x,e.externalModel?1.05:1.5,e.g.position.z);
