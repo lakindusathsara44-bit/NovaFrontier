@@ -54,6 +54,9 @@ button,select{pointer-events:auto;background:#082432;color:#dffaff;border:1px so
 <div id="start"><div class="modal"><h1>NOVA<span>FRONTIER</span></h1><div class="sub">THIRD-PERSON COMBAT SIMULATOR</div><p style="font-size:12px;color:#d4eaf0">TRAINING GROUNDS // SECTOR 04</p><div class="modeChoices"><button id="desktopMode" class="selected">DESKTOP MODE</button><button id="mobileMode">MOBILE MODE</button></div><button id="startBtn">DEPLOY</button><div class="help" id="modeHelp"><b>W A S D</b> Move &nbsp; <b>SPACE</b> Jump<br><b>MOUSE</b> Aim &nbsp; <b>RIGHT CLICK</b> Hold to scope zoom<br><b>LEFT CLICK</b> Fire &nbsp; <b>SHIFT</b> Sprint &nbsp; <b>C</b> Crouch<br><b>ESC</b> Pause</div><div id="settings">GRAPHICS <select id="quality"><option value="low">LOW (RECOMMENDED)</option><option value="medium">MEDIUM</option></select></div></div></div>
 <div id="pause" class="hidden"><div class="modal"><h1>MISSION <span>PAUSED</span></h1><div class="sub">SIMULATION SUSPENDED</div><button id="resumeBtn">RESUME</button><div class="help">Press ESC to return to combat</div></div></div>
 <div id="end" class="hidden"><div class="modal"><h1 id="endTitle">SECTOR <span>CLEAR</span></h1><div class="sub" id="endSub">ALL HOSTILE DRONES NEUTRALIZED</div><button id="againBtn">REDEPLOY</button></div></div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
