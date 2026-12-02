@@ -26,7 +26,7 @@ Serve the repository over HTTP (not `file://`). Open `Prototype/` through a loca
 
 ## External 3D assets
 
-The browser prototype loads small GLB assets on demand from the public `Touhid-HZ/shooter-asset-library` repository. Its `ATTRIBUTION.md` declares the redistributed Kenney and Quaternius models CC0 1.0. The selected soldier, robot, assault rifle, and modular barricade are loaded from their original GLB paths. Procedural models remain as fallbacks if an asset host is unavailable.
+The browser prototype loads small GLB assets on demand from the public `Touhid-HZ/shooter-asset-library` repository. Its `ATTRIBUTION.md` declares the redistributed Kenney and Quaternius models CC0 1.0. The selected robot, assault rifle, and modular barricade are loaded from their original GLB paths. Vanguard-01 keeps the existing custom powered-armour character. Procedural models remain as fallbacks if an asset host is unavailable.
 
 - Kenney: https://kenney.nl
 - Quaternius: https://quaternius.com
