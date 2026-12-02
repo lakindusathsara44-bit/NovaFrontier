@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NovaFrontier | Training Simulator</title>
+<style>
+:root{--cyan:#52e8ff;--blue:#149dca;--panel:rgba(3,12,19,.82);--line:rgba(82,232,255,.42);--red:#ff5268}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050a10;color:#e9fbff;font-family:Arial,Helvetica,sans-serif}
+#game{position:fixed;inset:0}canvas{display:block}
+#overlay{position:fixed;inset:0;pointer-events:none}
+.panel{background:linear-gradient(135deg,rgba(3,15,23,.88),rgba(4,10,17,.68));border:1px solid var(--line);box-shadow:0 0 18px rgba(20,157,202,.12);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+#top{position:absolute;top:18px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:flex-start}
+.brand{padding:10px 14px;letter-spacing:3px;font-weight:800;font-size:13px}.brand small{display:block;color:var(--cyan);font-size:9px;letter-spacing:2px;margin-top:5px}
+#objective{padding:10px 14px;text-align:right;font-size:11px;letter-spacing:1.5px}#objective strong{display:block;color:var(--cyan);font-size:13px;margin-top:4px}
+#leftHud{position:absolute;left:20px;bottom:22px;width:220px;padding:13px 15px}
+.stat{margin:7px 0}.statline{display:flex;justify-content:space-between;font-size:10px;letter-spacing:1.5px;margin-bottom:5px}.bar{height:6px;background:#14232c;border:1px solid #254653}.fill{height:100%;width:100%;background:linear-gradient(90deg,#087ca7,var(--cyan));transition:width .15s}.shield{background:linear-gradient(90deg,#2457a9,#72baff)}.health{background:linear-gradient(90deg,#168d76,#5dffd1)}
+#rightHud{position:absolute;right:20px;bottom:22px;padding:13px 17px;min-width:165px;text-align:right}
+#ammo{font-size:34px;font-weight:800;letter-spacing:2px}#ammo span{font-size:13px;color:#83a9b8}#weapon{font-size:10px;color:var(--cyan);letter-spacing:2px;margin-top:4px}
+#crosshair{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);opacity:.9}
+#crosshair:before,#crosshair:after{content:"";position:absolute;background:var(--cyan);box-shadow:0 0 7px var(--cyan)}
+#crosshair:before{left:10px;top:0;width:2px;height:22px}#crosshair:after{top:10px;left:0;width:22px;height:2px}
+#hitmarker{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:30px;color:white;opacity:0}
+#prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);font-size:11px;letter-spacing:2px;color:#b9dce8;text-shadow:0 2px 5px #000}
+#start,#pause,#end{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(10,37,51,.72),rgba(1,5,9,.94));pointer-events:auto}
+.modal{width:min(92vw,490px);padding:30px;border:1px solid var(--line);background:rgba(3,11,18,.94);box-shadow:0 0 55px rgba(20,157,202,.18);text-align:center}
+h1{margin:0;font-size:28px;letter-spacing:5px}h1 span{color:var(--cyan)}.sub{color:#91b2c0;font-size:11px;letter-spacing:2px;margin:10px 0 24px}
+button,select{pointer-events:auto;background:#082432;color:#dffaff;border:1px solid var(--cyan);padding:12px 18px;font-weight:700;letter-spacing:2px;cursor:pointer}button:hover{background:#0d4055}
+.help{font-size:11px;color:#9cb7c2;line-height:1.9;margin:20px 0}.help b{color:var(--cyan)}
+#settings{display:flex;gap:8px;justify-content:center;align-items:center;font-size:10px;color:#9cb7c2;margin-top:15px}
+.hidden{display:none!important}#toast{position:absolute;top:24%;left:50%;transform:translateX(-50%);color:var(--cyan);font-size:13px;letter-spacing:3px;opacity:0;transition:opacity .2s}
+#status{position:absolute;right:20px;top:92px;color:#91b2c0;font-size:9px;letter-spacing:2px;text-align:right}
+@media(max-width:600px){#top{top:8px;left:8px;right:8px}.brand{font-size:10px;padding:8px}#objective{font-size:9px;padding:8px}#leftHud{left:8px;bottom:8px;width:160px;padding:9px}#rightHud{right:8px;bottom:8px;min-width:125px;padding:9px}#ammo{font-size:25px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="overlay">
+ <div id="top"><div class="brand panel">NOVA<span style="color:var(--cyan)">FRONTIER</span><small>TACTICAL SIMULATION // 01</small></div><div id="objective" class="panel">TRAINING OBJECTIVE<strong>NEUTRALIZE ALL HOSTILE DRONES</strong></div></div>
+ <div id="status">SECTOR 04 // SIMULATION ACTIVE<br>SUIT LINK: STABLE</div>
+ <div id="crosshair"></div><div id="hitmarker">×</div><div id="prompt">CLICK TO LOCK MOUSE</div><div id="toast">TARGET ELIMINATED</div>
+ <div id="leftHud" class="panel"><div class="stat"><div class="statline"><span>VITALITY</span><b id="healthText">100</b></div><div class="bar"><div id="healthBar" class="fill health"></div></div></div><div class="stat"><div class="statline"><span>SHIELD</span><b id="shieldText">100</b></div><div class="bar"><div id="shieldBar" class="fill shield"></div></div></div></div>
+ <div id="rightHud" class="panel"><div id="ammo">30 <span>/ 120</span></div><div id="weapon">VX-7 ASSAULT RIFLE</div><div style="font-size:9px;color:#829eaa;margin-top:8px">R : RELOAD</div></div>
+</div>
+<div id="start"><div class="modal"><h1>NOVA<span>FRONTIER</span></h1><div class="sub">FIRST-PERSON COMBAT SIMULATOR</div><p style="font-size:12px;color:#d4eaf0">TRAINING GROUNDS // SECTOR 04</p><button id="startBtn">DEPLOY</button><div class="help"><b>W A S D</b> Move &nbsp; <b>MOUSE</b> Aim<br><b>LEFT CLICK</b> Fire &nbsp; <b>R</b> Reload<br><b>SHIFT</b> Sprint &nbsp; <b>ESC</b> Pause</div><div id="settings">GRAPHICS <select id="quality"><option value="low">LOW (RECOMMENDED)</option><option value="medium">MEDIUM</option></select></div></div></div>
+<div id="pause" class="hidden"><div class="modal"><h1>MISSION <span>PAUSED</span></h1><div class="sub">SIMULATION SUSPENDED</div><button id="resumeBtn">RESUME</button><div class="help">Press ESC to return to combat</div></div></div>
+<div id="end" class="hidden"><div class="modal"><h1 id="endTitle">SECTOR <span>CLEAR</span></h1><div class="sub" id="endSub">ALL HOSTILE DRONES NEUTRALIZED</div><button id="againBtn">REDEPLOY</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const root=document.querySelector('#game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x08131b);scene.fog=new THREE.Fog(0x08131b,18, seventy=70);
+const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.1,100);camera.position.set(0,1.7,7);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x9ac8df,0x18212a,1.8));const sun=new THREE.DirectionalLight(0x83dfff,1.1);sun.position.set(-4,9,5);scene.add(sun);
+const mat=(c,rough=0.85,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal});
+const floorMat=mat(0x18252d),wallMat=mat(0x26343c),dark=mat(0x0b151d),cyan= new THREE.MeshStandardMaterial({color:0x39dfff,emissive:0x087b9b,emissiveIntensity:1.3}),orange=new THREE.MeshStandardMaterial({color:0xff6a42,emissive:0x7e1808,emissiveIntensity:.8});
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(80,80),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=0;scene.add(floor);
+const grid=new THREE.GridHelper(80,40,0x246078,0x1a3541);grid.position.y=.012;scene.add(grid);
+function box(x,y,z,sx,sy,sz,m){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);scene.add(o);return o}
+box(0,3,-19,40,6,1,wallMat);box(-20,3,0,1,6,40,wallMat);box(20,3,0,1,6,40,wallMat);
+for(let i=-3;i<=3;i++){box(i*5,1.3,-13,1.1,2.6,1.1,dark);box(i*5,2.7,-12.45,.55,.08,.08,cyan);box(i*5,1.3,-3,1.1,2.6,1.1,dark)}
+for(let i=0;i<8;i++){const x=(i%4)*10-15,z=-7-Math.floor(i/4)*8;box(x,.65,z,2.2,1.3,2.2,wallMat);box(x,1.34,z,.7,.06,.7,cyan)}
+// Low-cost procedural enemy drones
+const enemies=[];const enemyGeo=new THREE.IcosahedronGeometry(.58,1);
+function spawnEnemy(x,z){const g=new THREE.Group();const core=new THREE.Mesh(enemyGeo,mat(0x596c77,.55,.55));g.add(core);const eye=new THREE.Mesh(new THREE.BoxGeometry(.62,.12,.12),orange);eye.position.z=-.48;g.add(eye);const ring=new THREE.Mesh(new THREE.TorusGeometry(.78,.045,5,16),cyan);ring.rotation.x=Math.PI/2;g.add(ring);g.position.set(x,1.5,z);scene.add(g);enemies.push({g,hp:3,alive:true,phase:Math.random()*6})}
+[[-8,-11],[0,-15],[8,-11],[-12,-5],[12,-5],[0,-8]].forEach(p=>spawnEnemy(...p));
+const weapon=new THREE.Group();const gun= new THREE.Mesh(new THREE.BoxGeometry(.16,.17,.65),mat(0x1d2d38,.45,.7));gun.position.set(.34,-.28,-.58);weapon.add(gun);const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.38,8),dark);barrel.rotation.x=Math.PI/2;barrel.position.set(.34,-.25,-.98);weapon.add(barrel);const sight=new THREE.Mesh(new THREE.BoxGeometry(.08,.06,.12),cyan);sight.position.set(.34,-.17,-.65);weapon.add(sight);camera.add(weapon);scene.add(camera);
+const ray=new THREE.Raycaster();let ammo=30,reserve=120,health=100,shield=100,kills=0,locked=false,paused=false,reloading=false,fireAt=0,quality='low';const keys={};let yaw=0,pitch=0;
+const el=id=>document.getElementById(id);function hud(){el('healthText').textContent=health;el('shieldText').textContent=shield;el('healthBar').style.width=health+'%';el('shieldBar').style.width=shield+'%';el('ammo').innerHTML=ammo+' <span>/ '+reserve+'</span>';el('objective').innerHTML='TRAINING OBJECTIVE<strong>DRONES REMAINING: '+(enemies.length-kills)+'</strong>'}
+function toast(t){el('toast').textContent=t;el('toast').style.opacity=1;setTimeout(()=>el('toast').style.opacity=0,850)}
+function lock(){renderer.domElement.requestPointerLock()}
+el('startBtn').onclick=()=>{el('start').classList.add('hidden');lock()};el('resumeBtn').onclick=lock;el('againBtn').onclick=()=>location.reload();
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(!locked&&!el('start').classList.contains('hidden'))return;if(!locked&&!el('end').classList.contains('hidden'))return;el('pause').classList.toggle('hidden',locked);el('prompt').style.display=locked?'none':'block';paused=!locked});
+document.addEventListener('mousemove',e=>{if(!locked)return;yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.35,Math.min(1.35,pitch));camera.rotation.set(pitch,yaw,0,'YXZ')});
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyR')reload();if(e.code==='Escape'&&locked)document.exitPointerLock()});document.addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('mousedown',e=>{if(e.button===0){if(!locked){if(el('start').classList.contains('hidden')&&el('end').classList.contains('hidden'))lock();return}shoot()}});
+function reload(){if(reloading||ammo===30||reserve<=0)return;reloading=true;toast('RELOADING');setTimeout(()=>{const n=Math.min(30-ammo,reserve);ammo+=n;reserve-=n;reloading=false;hud()},1050)}
+function shoot(){const now=performance.now();if(now-fireAt<145||reloading)return;fireAt=now;if(ammo<=0){toast('MAGAZINE EMPTY');return}ammo--;hud();weapon.position.z=.08;setTimeout(()=>weapon.position.z=0,55);ray.setFromCamera(new THREE.Vector2(0,0),camera);const objs=enemies.filter(e=>e.alive).flatMap(e=>e.g.children);const hits=ray.intersectObjects(objs,false);if(hits.length){const e=enemies.find(v=>v.alive&&v.g===hits[0].object.parent);if(e){e.hp--;el('hitmarker').style.opacity=1;setTimeout(()=>el('hitmarker').style.opacity=0,100);if(e.hp<=0){e.alive=false;scene.remove(e.g);kills++;toast('TARGET ELIMINATED');hud();if(kills===enemies.length){el('endTitle').innerHTML='SECTOR <span>CLEAR</span>';el('endSub').textContent='ALL HOSTILE DRONES NEUTRALIZED';el('end').classList.remove('hidden');document.exitPointerLock()}}}}}
+el('quality').onchange=e=>{quality=e.target.value;renderer.setPixelRatio(Math.min(devicePixelRatio,quality==='low'?.85:1.2));renderer.setSize(innerWidth,innerHeight)};
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(locked&&!paused){const speed=keys.ShiftLeft?8:5;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));if(keys.KeyW)camera.position.addScaledVector(forward,speed*dt);if(keys.KeyS)camera.position.addScaledVector(forward,-speed*dt);if(keys.KeyA)camera.position.addScaledVector(right,-speed*dt);if(keys.KeyD)camera.position.addScaledVector(right,speed*dt);camera.position.x=THREE.MathUtils.clamp(camera.position.x,-18.5,18.5);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-18.5,9);camera.position.y=1.7;weapon.position.y=Math.sin(performance.now()*.008)*.008;for(const e of enemies){if(e.alive){e.g.rotation.y+=dt*.4;e.g.position.y=1.5+Math.sin(performance.now()*.0015+e.phase)*.12}}}renderer.render(scene,camera)}animate();hud();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
