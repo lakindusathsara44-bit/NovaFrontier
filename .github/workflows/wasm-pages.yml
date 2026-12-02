@@ -48,6 +48,31 @@ jobs:
           test -s Prototype/wasm/dist/nova_frontier_core.wasm
           ls -lh Prototype/wasm/dist/
 
+      - name: Check browser module syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("Prototype/index.html").read_text(encoding="utf-8")
+          marker = '<script type="module>'
+          start = source.rfind(marker)
+          if start < 0:
+              raise SystemExit("Main browser module script was not found")
+          start = source.find(">", start) + 1
+          end = source.find("</script>", start)
+          if end < 0:
+              raise SystemExit("Main browser module script is not closed")
+          Path("/tmp/nova-frontier-browser.mjs").write_text(source[start:end], encoding="utf-8")
+          PY
+          node --check /tmp/nova-frontier-browser.mjs
+
+      - name: Upload compiled WebAssembly artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-frontier-webassembly
+          path: Prototype/wasm/dist/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Prepare GitHub Pages site
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
