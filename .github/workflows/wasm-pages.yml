@@ -37,7 +37,7 @@ jobs:
             -s MODULARIZE=1 \
             -s EXPORT_ES6=1 \
             -s EXPORT_NAME=NovaFrontierCore \
-            -s ENVIRONMENT=web,worker \
+            -s ENVIRONMENT=web,worker,node \
             -s ALLOW_MEMORY_GROWTH=1 \
             -s NO_EXIT_RUNTIME=1 \
             -s EXPORTED_FUNCTIONS='["_nf_reset","_nf_player_set_view","_nf_player_update","_nf_player_yaw","_nf_player_pitch","_nf_player_speed","_nf_player_move_x","_nf_player_move_y","_nf_player_jump_velocity","_nf_player_sprinting","_nf_player_crouched","_nf_weapon_tick","_nf_weapon_fire","_nf_weapon_spread","_nf_weapon_recoil","_nf_enemy_update","_nf_enemy_has_target","_nf_enemy_target_x","_nf_enemy_target_y","_nf_enemy_target_z","_nf_enemy_damage","_nf_enemy_health","_nf_player_damage","_nf_player_health"]' \
@@ -65,6 +65,35 @@ jobs:
           Path("/tmp/nova-frontier-browser.mjs").write_text(source[start:end], encoding="utf-8")
           PY
           node --check /tmp/nova-frontier-browser.mjs
+
+      - name: Smoke-test compiled C++ gameplay through Node
+        run: |
+          node --input-type=module <<'JS'
+          import createNovaFrontierCore from './Prototype/wasm/dist/nova_frontier_core.mjs';
+          const core = await createNovaFrontierCore({
+            locateFile: (path) => new URL('./Prototype/wasm/dist/' + path, import.meta.url).href
+          });
+          const assert = (condition, message) => { if (!condition) throw new Error(message); };
+          core._nf_reset();
+          core._nf_player_update(0, 1, 0, 0, 1, 0, 0, 1, 1 / 60);
+          assert(core._nf_player_speed() === 700, 'C++ sprint speed did not reach the browser bridge');
+          core._nf_player_update(0, 1, 0, 0, 0, 1, 0, 1, 1 / 60);
+          assert(core._nf_player_crouched() === 1 && core._nf_player_speed() === 220, 'C++ crouch state failed');
+          core._nf_reset();
+          assert(core._nf_weapon_fire() === 1, 'C++ weapon did not fire');
+          assert(core._nf_weapon_fire() === 0, 'C++ weapon cooldown was bypassed');
+          core._nf_weapon_tick(0.15);
+          assert(core._nf_weapon_fire() === 1, 'C++ weapon cooldown did not recover');
+          core._nf_reset();
+          assert(core._nf_enemy_update(0, 1, 0, 0, 0, 0, 100, 100, 1 / 60) === 3, 'C++ enemy did not enter attack state at close range');
+          core._nf_enemy_update(1, 1, 0, 123, 0, 456, 500, 100, 1 / 60);
+          core._nf_enemy_update(1, 0, 0, 900, 0, 900, 500, 100, 1 / 60);
+          assert(core._nf_enemy_has_target(1) === 1, 'C++ perception memory lost the last-known target');
+          assert(core._nf_enemy_target_x(1) === 123 && core._nf_enemy_target_z(1) === 456, 'C++ perception memory returned the wrong target');
+          assert(core._nf_enemy_damage(0, 34) === 66, 'C++ enemy health/damage rule failed');
+          assert(core._nf_player_damage(3) === 97, 'C++ player health/damage rule failed');
+          console.log('NovaFrontier C++ WebAssembly smoke tests passed.');
+          JS
 
       - name: Upload compiled WebAssembly artifact
         uses: actions/upload-artifact@v4
