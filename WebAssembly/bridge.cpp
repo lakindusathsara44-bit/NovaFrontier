@@ -2,6 +2,7 @@
 #include "GameRules.h"
 #include "WeaponCombat.h"
 #include "EnemyCombatAI.h"
+#include "EnemyPerceptionMemory.h"
 
 #include <array>
 #include <algorithm>
@@ -27,6 +28,8 @@ WeaponCombat weapon = make_weapon();
 Health player_health{100};
 std::array<Health, 6> enemy_health{Health{100}, Health{100}, Health{100}, Health{100}, Health{100}, Health{100}};
 std::array<EnemyCombatAI, 6> enemy_ai{EnemyCombatAI{}, EnemyCombatAI{}, EnemyCombatAI{}, EnemyCombatAI{}, EnemyCombatAI{}, EnemyCombatAI{}};
+std::array<EnemyPerceptionMemory, 6> enemy_memory{EnemyPerceptionMemory{}, EnemyPerceptionMemory{}, EnemyPerceptionMemory{}, EnemyPerceptionMemory{}, EnemyPerceptionMemory{}, EnemyPerceptionMemory{}};
+std::array<EnemyPerceptionFrame, 6> enemy_frames{};
 PlayerFrameState player_state{};
 WeaponShotFeedback last_shot{};
 }
@@ -38,6 +41,8 @@ EMSCRIPTEN_KEEPALIVE void nf_reset() {
     player_health.reset();
     for (auto& health : enemy_health) health.reset();
     for (auto& ai : enemy_ai) ai.reset();
+    for (auto& memory : enemy_memory) memory.reset();
+    for (auto& frame : enemy_frames) frame = {};
     player_state = player.state();
     last_shot = {};
 }
@@ -78,16 +83,51 @@ EMSCRIPTEN_KEEPALIVE float nf_weapon_spread() { return last_shot.spread_degrees;
 EMSCRIPTEN_KEEPALIVE float nf_weapon_recoil() { return last_shot.recoil_pitch_degrees; }
 
 EMSCRIPTEN_KEEPALIVE int nf_enemy_update(int index, int player_visible, int noise_heard,
+    float player_x_cm, float player_y_cm, float player_z_cm,
     float player_distance_cm, int health, float delta_seconds) {
     if (index < 0 || index >= static_cast<int>(enemy_ai.size())) return 5;
-    EnemyPerception perception{};
-    perception.player_visible = player_visible != 0;
-    perception.noise_heard = noise_heard != 0;
-    perception.player_distance = std::max(0.0F, player_distance_cm);
-    perception.health = std::max(0, health);
-    const auto decision = enemy_ai[static_cast<std::size_t>(index)].update(
-        perception, std::max(0.0F, delta_seconds));
+    EnemyObservation observation{};
+    observation.player_visible = player_visible != 0;
+    observation.player_position = {player_x_cm, player_y_cm, player_z_cm};
+    observation.player_distance_cm = std::max(0.0F, player_distance_cm);
+    observation.noise_heard = noise_heard != 0;
+    observation.noise_position = observation.player_position;
+    observation.noise_distance_cm = observation.player_distance_cm;
+    observation.health = std::max(0, health);
+    const auto slot = static_cast<std::size_t>(index);
+    enemy_frames[slot] = enemy_memory[slot].update(observation, std::max(0.0F, delta_seconds));
+    const auto decision = enemy_ai[slot].update(enemy_frames[slot].ai_input,
+        std::max(0.0F, delta_seconds));
     return static_cast<int>(decision.state);
+}
+EMSCRIPTEN_KEEPALIVE int nf_enemy_has_target(int index) {
+    if (index < 0 || index >= static_cast<int>(enemy_frames.size())) return 0;
+    const auto& frame = enemy_frames[static_cast<std::size_t>(index)];
+    return (frame.has_last_known_player || frame.has_last_heard_position) ? 1 : 0;
+}
+EMSCRIPTEN_KEEPALIVE float nf_enemy_target_x(int index) {
+    if (index < 0 || index >= static_cast<int>(enemy_frames.size())) return 0.0F;
+    const auto& frame = enemy_frames[static_cast<std::size_t>(index)];
+    const bool heard_is_newer = frame.has_last_heard_position &&
+        (!frame.has_last_known_player || frame.last_heard_age_seconds < frame.last_seen_age_seconds);
+    if (heard_is_newer) return frame.last_heard_position.x;
+    return frame.has_last_known_player ? frame.last_known_player_position.x : 0.0F;
+}
+EMSCRIPTEN_KEEPALIVE float nf_enemy_target_y(int index) {
+    if (index < 0 || index >= static_cast<int>(enemy_frames.size())) return 0.0F;
+    const auto& frame = enemy_frames[static_cast<std::size_t>(index)];
+    const bool heard_is_newer = frame.has_last_heard_position &&
+        (!frame.has_last_known_player || frame.last_heard_age_seconds < frame.last_seen_age_seconds);
+    if (heard_is_newer) return frame.last_heard_position.y;
+    return frame.has_last_known_player ? frame.last_known_player_position.y : 0.0F;
+}
+EMSCRIPTEN_KEEPALIVE float nf_enemy_target_z(int index) {
+    if (index < 0 || index >= static_cast<int>(enemy_frames.size())) return 0.0F;
+    const auto& frame = enemy_frames[static_cast<std::size_t>(index)];
+    const bool heard_is_newer = frame.has_last_heard_position &&
+        (!frame.has_last_known_player || frame.last_heard_age_seconds < frame.last_seen_age_seconds);
+    if (heard_is_newer) return frame.last_heard_position.z;
+    return frame.has_last_known_player ? frame.last_known_player_position.z : 0.0F;
 }
 EMSCRIPTEN_KEEPALIVE int nf_enemy_damage(int index, int damage) {
     if (index < 0 || index >= static_cast<int>(enemy_health.size())) return 0;
