@@ -210,11 +210,11 @@ scene.add(camera);
 // Load the CC0 Quaternius soldier and assault-rifle GLBs; keep procedural art as an offline fallback.
 loadGLTF(ASSETS.soldier).then(gltf=>{
  const model=addAssetClone(gltf,player,1.88);model.rotation.y=Math.PI;
- player.children.filter(child=>child!==model).forEach(child=>child.visible=false);
+ player.children.filter(child=>child!==model&&!child.userData.externalWeapon).forEach(child=>child.visible=false);
 }).catch(error=>console.warn('NovaFrontier soldier GLB unavailable; using procedural fallback.',error));
 loadGLTF(ASSETS.rifle).then(gltf=>{
  const weaponModel=fitAssetToHeight(gltf.scene.clone(true),0.92);
- weaponModel.rotation.set(0,Math.PI,0);weaponModel.position.set(.34,1.32,-.52);
+ weaponModel.rotation.set(0,Math.PI,0);weaponModel.position.set(.34,1.32,-.52);weaponModel.userData.externalWeapon=true;
  player.add(weaponModel);
 }).catch(error=>console.warn('NovaFrontier rifle GLB unavailable; using procedural fallback.',error));
 // Add a few external modular cover pieces without increasing draw-call or texture cost excessively.
