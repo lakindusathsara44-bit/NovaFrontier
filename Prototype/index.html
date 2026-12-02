@@ -220,6 +220,10 @@ scene.add(camera);
   // on the first frame so it follows the soldier's hand during every animation.
   player.updateMatrixWorld(true);
   playerHandBone.attach(externalWeaponModel);
+  // Rebase the weapon at the palm instead of retaining its old torso-relative offset.
+  // Its local forward axis points out from the soldier's grip.
+  externalWeaponModel.position.set(0,0.015,-0.075);
+  externalWeaponModel.rotation.set(0,Math.PI,0);
   externalWeaponModel.userData.mounted=true;
   rifle.visible=false;
  }
