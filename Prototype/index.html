@@ -213,7 +213,16 @@ scene.add(camera);
 // Load the uploaded Exo-Suit Soldier. Keep the procedural Vanguard visible
  // until the GLB is confirmed to contain renderable meshes and valid dimensions.
  const proceduralSuitParts=[...player.children].filter(part=>part!==rifle);
- let playerSuitMixer=null,playerSuitActions={};
+ let playerSuitMixer=null,playerSuitActions={},currentSuitAction=null,playerHandBone=null,externalWeaponModel=null;
+ function mountExternalWeapon(){
+  if(!playerHandBone||!externalWeaponModel||externalWeaponModel.userData.mounted)return;
+  // Attach to the animated right-hand bone, preserving the weapon's world pose
+  // on the first frame so it follows the soldier's hand during every animation.
+  player.updateMatrixWorld(true);
+  playerHandBone.attach(externalWeaponModel);
+  externalWeaponModel.userData.mounted=true;
+  rifle.visible=false;
+ }
  loadGLTF(ASSETS.player).then(gltf=>{
   const source=gltf.scene;
   let meshCount=0;
@@ -228,6 +237,10 @@ scene.add(camera);
   model.position.y=Math.max(0,model.position.y);
   model.traverse(node=>{if(node.isMesh){node.visible=true;node.frustumCulled=false;if(node.material){const materials=Array.isArray(node.material)?node.material:[node.material];for(const material of materials){material.visible=true;material.needsUpdate=true;}}}});
   player.add(model);
+  model.traverse(node=>{if(node.isBone&&/^(hand[_ ]?r|mixamorig:right?hand|right[_ ]?hand)$/i.test(node.name.replace(/[^a-z0-9_ ]/gi,'')))playerHandBone=node;});
+  // The uploaded GLB uses the exact bone name Hand_R.
+  if(!playerHandBone)model.traverse(node=>{if(node.isBone&&/hand[_ ]?r/i.test(node.name))playerHandBone=node;});
+  mountExternalWeapon();
   model.updateMatrixWorld(true);
   const bounds=new THREE.Box3().setFromObject(model);
   const size=bounds.getSize(new THREE.Vector3());
@@ -247,9 +260,13 @@ scene.add(camera);
   console.info('NovaFrontier Exo-Suit loaded:',{height:size.y,animations:gltf.animations.map(a=>a.name)});
  }).catch(error=>console.warn('NovaFrontier exosuit GLB failed validation; procedural Vanguard remains visible.',error));
 loadGLTF(ASSETS.rifle).then(gltf=>{
- const weaponModel=fitAssetToHeight(gltf.scene.clone(true),0.58);
- weaponModel.rotation.set(0,Math.PI,0);weaponModel.position.set(.29,1.23,-.43);weaponModel.userData.externalWeapon=true;
- player.add(weaponModel);rifle.visible=false;
+ externalWeaponModel=fitAssetToHeight(gltf.scene.clone(true),0.58);
+ externalWeaponModel.rotation.set(0,Math.PI,0);
+ externalWeaponModel.position.set(.29,1.23,-.43);
+ externalWeaponModel.userData.externalWeapon=true;
+ externalWeaponModel.traverse(node=>{if(node.isMesh){node.visible=true;node.frustumCulled=false;}});
+ player.add(externalWeaponModel);
+ mountExternalWeapon();
 }).catch(error=>console.warn('NovaFrontier rifle GLB unavailable; using procedural fallback.',error));
 // Add a few external modular cover pieces without increasing draw-call or texture cost excessively.
 loadGLTF(ASSETS.barricade).then(gltf=>{
@@ -363,7 +380,7 @@ const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);
  }
  if(e.externalModel)e.g.position.y=.04+Math.sin(performance.now()*.0015+e.phase)*.05;
  else{e.g.rotation.y+=dt*.4;e.g.position.y=1.5+Math.sin(performance.now()*.0015+e.phase)*.12}
-}}weaponNoisePending=false;for(let i=tracers.length-1;i>=0;i--){const t=tracers[i];t.mesh.position.addScaledVector(t.direction,65*dt);t.life-=dt;if(t.life<=0){scene.remove(t.mesh);t.mesh.geometry.dispose();t.mesh.material.dispose();tracers.splice(i,1)}}for(let i=muzzleFlashes.length-1;i>=0;i--){const f=muzzleFlashes[i];f.life-=dt;f.mesh.scale.multiplyScalar(1.08);if(f.life<=0){scene.remove(f.mesh);f.mesh.geometry.dispose();f.mesh.material.dispose();muzzleFlashes.splice(i,1)}}for(const mixer of assetMixers)mixer.update(dt);if(playerSuitMixer){playerSuitMixer.update(dt);const activeAction=keys.ShiftLeft&&moving?playerSuitActions.run: moving?playerSuitActions.walk:playerSuitActions.idle;if(activeAction){for(const action of Object.values(playerSuitActions)){if(action&&action!==activeAction&&action.isRunning())action.fadeOut(.12)}if(!activeAction.isRunning())activeAction.reset().fadeIn(.12).play()}}renderer.render(scene,camera)}animate();hud();
+}}weaponNoisePending=false;for(let i=tracers.length-1;i>=0;i--){const t=tracers[i];t.mesh.position.addScaledVector(t.direction,65*dt);t.life-=dt;if(t.life<=0){scene.remove(t.mesh);t.mesh.geometry.dispose();t.mesh.material.dispose();tracers.splice(i,1)}}for(let i=muzzleFlashes.length-1;i>=0;i--){const f=muzzleFlashes[i];f.life-=dt;f.mesh.scale.multiplyScalar(1.08);if(f.life<=0){scene.remove(f.mesh);f.mesh.geometry.dispose();f.mesh.material.dispose();muzzleFlashes.splice(i,1)}}for(const mixer of assetMixers)mixer.update(dt);if(playerSuitMixer){playerSuitMixer.update(dt);const activeAction=(moving&&keys.ShiftLeft&&playerSuitActions.run)?playerSuitActions.run:(moving&&playerSuitActions.walk)?playerSuitActions.walk:playerSuitActions.idle;if(activeAction&&activeAction!==currentSuitAction){if(currentSuitAction)currentSuitAction.fadeOut(.18);activeAction.reset().fadeIn(.18).play();currentSuitAction=activeAction;}}renderer.render(scene,camera)}animate();hud();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script>
 </body></html>
