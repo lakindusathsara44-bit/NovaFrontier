@@ -5,7 +5,7 @@
 - The existing Three.js browser prototype remains the renderer, camera, input surface, and physics integration layer.
 - `WebAssembly/bridge.cpp` exposes the existing C++17 gameplay classes through a small C ABI.
 - Emscripten compiles the bridge and the unchanged `Source/Core/*.cpp` implementation into `Prototype/wasm/dist/nova_frontier_core.mjs` and its matching `.wasm` module.
-- The browser calls the C++ player controller, weapon fire/cooldown/spread/recoil, enemy combat state machine, and health rules. Three.js applies the returned decisions to the rendered scene.
+- The browser calls the C++ player controller, weapon fire/cooldown/spread/recoil, enemy combat state machine, enemy perception memory/last-known positions, and health rules. Three.js applies the returned decisions to the rendered scene.
 - If WebAssembly is unavailable (for example, when previewing an unbuilt local checkout), the prototype keeps its existing JavaScript fallback and reports that the C++ core is offline.
 
 ## Build locally
@@ -18,7 +18,7 @@ em++ -std=c++17 -O3 -DNDEBUG -I Source/Core \
   WebAssembly/bridge.cpp Source/Core/*.cpp \
   -s MODULARIZE=1 -s EXPORT_ES6=1 -s EXPORT_NAME=NovaFrontierCore \
   -s ENVIRONMENT=web,worker -s ALLOW_MEMORY_GROWTH=1 -s NO_EXIT_RUNTIME=1 \
-  -s EXPORTED_FUNCTIONS='["_nf_reset","_nf_player_set_view","_nf_player_update","_nf_player_yaw","_nf_player_pitch","_nf_player_speed","_nf_player_move_x","_nf_player_move_y","_nf_player_jump_velocity","_nf_player_sprinting","_nf_player_crouched","_nf_weapon_tick","_nf_weapon_fire","_nf_weapon_spread","_nf_weapon_recoil","_nf_enemy_update","_nf_enemy_damage","_nf_enemy_health","_nf_player_damage","_nf_player_health"]' \
+  -s EXPORTED_FUNCTIONS='["_nf_reset","_nf_player_set_view","_nf_player_update","_nf_player_yaw","_nf_player_pitch","_nf_player_speed","_nf_player_move_x","_nf_player_move_y","_nf_player_jump_velocity","_nf_player_sprinting","_nf_player_crouched","_nf_weapon_tick","_nf_weapon_fire","_nf_weapon_spread","_nf_weapon_recoil","_nf_enemy_update","_nf_enemy_has_target","_nf_enemy_target_x","_nf_enemy_target_y","_nf_enemy_target_z","_nf_enemy_damage","_nf_enemy_health","_nf_player_damage","_nf_player_health"]' \
   -o Prototype/wasm/dist/nova_frontier_core.mjs
 ```
 
@@ -39,5 +39,5 @@ The large 159 MB Quaternius pack is not copied into this repository; only lightw
 
 - The C++ controller returns normalized movement, sprint/crouch state, view angles, and jump velocity; Three.js still integrates position and collision.
 - C++ weapon rules own fire cadence, spread accumulation/recovery, and recoil feedback. The training prototype deliberately retains unlimited ammunition.
-- C++ enemy AI chooses patrol/investigate/chase/attack/search/disabled states. Three.js executes the selected movement in the 3D world.
+- C++ enemy AI chooses patrol/investigate/chase/attack/search/disabled states, while C++ perception memory tracks recent visual/noise positions. Three.js moves the robot toward the C++-selected last-known target.
 - The current browser prototype is still a training slice, not the finished campaign. The WebAssembly build workflow must pass and commit its generated module before the branch-based Pages site can run the C++ core.
