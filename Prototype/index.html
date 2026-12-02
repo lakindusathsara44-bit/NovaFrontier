@@ -240,7 +240,7 @@ document.addEventListener('mousemove',e=>{if(!locked)return;
  if(wasmReady){pendingLookX-=e.movementX*.126;pendingLookY+=e.movementY*.126;}
  else{yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-.55,Math.min(.45,pitch))}
 });
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyC')crouchTogglePending=true;if(e.code==='KeyR')reload();if(e.code==='Escape'&&locked)document.exitPointerLock()});document.addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyC'&&!e.repeat)crouchTogglePending=true;if(e.code==='KeyR')reload();if(e.code==='Escape'&&locked)document.exitPointerLock()});document.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('mousedown',e=>{if(controlMode!=='desktop'||!locked)return;if(e.button===2){aiming=true;e.preventDefault()}if(e.button===0)shoot()});document.addEventListener('mouseup',e=>{if(e.button===2)aiming=false});
 // Mobile FPS controls: left virtual joystick, right swipe-look, hold-to-fire.
 const movePad=el('movePad'),moveKnob=el('moveKnob'),lookPad=el('lookPad');
