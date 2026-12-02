@@ -315,7 +315,7 @@ const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);
   }
   if(aiState===3){
    e.attackTimer=(e.attackTimer||0)+dt;
-   if(e.attackTimer>=1.15){e.attackTimer=0;health=wasmCore._nf_player_damage(7);el('healthText').textContent=health;el('healthBar').style.width=health+'%';
+   if(e.attackTimer>=1.15){e.attackTimer=0;health=wasmCore._nf_player_damage(3);el('healthText').textContent=health;el('healthBar').style.width=health+'%';
     if(health<=0){el('endTitle').innerHTML='SUIT <span>CRITICAL</span>';el('endSub').textContent='VANGUARD-01 HAS BEEN ELIMINATED';el('end').classList.remove('hidden');document.exitPointerLock()}
    }
   }else e.attackTimer=0;
